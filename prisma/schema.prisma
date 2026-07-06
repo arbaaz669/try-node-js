@@ -1,0 +1,545 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+
+// ======================================================================================= USER ===============================================================================================
+enum Status {
+  active
+  suspended
+  invited
+  inactive
+}
+model User {
+  id                Int      @id @default(autoincrement())
+  email             String   @unique
+  password          String
+  first_name        String
+  last_name         String
+  mobile            String   @default("000000000000")
+  profile_image     String?
+  status            Status   @default(inactive)
+
+  is_verified_email Boolean  @default(false)
+  is_verified_mobile Boolean @default(false)
+  is_online         Boolean  @default(false)
+
+  is_staff          Boolean  @default(false)
+  is_patient        Boolean  @default(false)
+  is_seller         Boolean  @default(false)
+
+  is_active         Boolean  @default(true)
+
+  created_at        DateTime @default(now())
+  modified_at       DateTime @updatedAt
+
+  employeeProfile   EmployeeProfile?
+  otps              OTP[]
+  resetTokens       PasswordResetToken[]
+  deviceTokens      DeviceToken[]
+  userDevices       UserDevice[]
+  agentBreaks       AgentBreak[]
+}
+
+
+model EmployeeProfile {
+  id                Int      @id @default(autoincrement())
+  userId            Int      @unique
+  user              User     @relation(fields: [userId], references: [id])
+
+  employee_id       String   @unique
+  department        String?
+  designation       String?
+  joined_date       DateTime?
+  employment_type   String?
+  gender            String?
+
+  dob               DateTime?
+  eid_or_passport   String?
+
+  emergency_contact_name String?
+  emergency_contact_relation String?
+  emergency_contact String?
+
+  current_country   String?
+  current_city      String?
+  current_state     String?
+  current_address_1 String?
+  current_address_2 String?
+
+  hometown_country   String?
+  hometown_city      String?
+  hometown_state     String?
+  hometown_address_1 String?
+  hometown_address_2 String?
+
+  created_at        DateTime @default(now())
+  updated_at        DateTime @updatedAt
+
+  documents         EmployeeDocument[]
+}
+
+
+model EmployeeDocument {
+  id          Int      @id @default(autoincrement())
+  employeeId  Int
+  employee    EmployeeProfile @relation(fields: [employeeId], references: [id])
+
+  document_type String
+  file          String
+  description   String?
+  issue_date    DateTime?
+  expiry_date   DateTime?
+
+  created_at    DateTime @default(now())
+  updated_at    DateTime @updatedAt
+}
+
+
+
+model OTP {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id])
+
+  code      Int
+  createdAt DateTime @default(now())
+  expireAt  DateTime
+  isUsed    Boolean
+}
+
+
+model PasswordResetToken {
+  id         Int      @id @default(autoincrement())
+  userId     Int
+  user       User     @relation(fields: [userId], references: [id])
+
+  token      String   @unique
+  created_at DateTime @default(now())
+  expires_at DateTime
+}
+
+
+model UserDevice {
+  id         Int      @id @default(autoincrement())
+  userId     Int
+  user       User     @relation(fields: [userId], references: [id])
+
+  fcm_token  String   @unique
+  device_name String?
+
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+}
+
+model DeviceToken {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id])
+
+  token     String
+  platform  String
+  device_id String
+
+  updated_at DateTime @updatedAt
+}
+
+model AgentBreak {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id])
+
+  start_at  DateTime @default(now())
+  end_at    DateTime?
+  duration_seconds Int?
+
+  status    String   @default("active")
+  notes     String?
+
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+}
+
+
+
+
+
+
+
+
+// ======================================================================================= Inventory ===============================================================================================
+
+model Category {
+  id          Int       @id @default(autoincrement())
+  code        String?
+  name        String
+  description String?
+  shopify_id  BigInt?   @unique
+
+  thumbnail   String?
+  banner      String?
+  icon        String?
+
+  parentId    Int?
+  parent      Category?  @relation("CategoryParent", fields: [parentId], references: [id])
+  children    Category[] @relation("CategoryParent")
+  sort_order  Int       @default(0)
+  status      String    @default("active")
+
+  created_at  DateTime  @default(now())
+  updated_at  DateTime  @updatedAt
+  products    ProductCategory[]
+  @@index([parentId])
+}
+
+
+
+model Product {
+  id                Int       @id @default(autoincrement())
+  code              String?   @db.VarChar(150)
+  name              String
+  description       String?
+  regular_price     Decimal   @default(0)
+  total_price       Decimal   @default(0)
+  cost_price        Decimal   @default(0)
+  discount_value    Decimal   @default(0)
+  discount_type     String    @default("percentage")
+  promotional_price Decimal?
+  vat_percent       Decimal
+  sort_order        Int       @default(0)
+  status            String    @default("active")
+
+  companyId Int?
+  company   Company? @relation(fields: [companyId], references: [id])
+
+  categories ProductCategory[]
+  ProductFAQ ProductFAQ[]
+  productAttributeValues ProductAttributeValue[]
+  images    ProductImage[]
+  variants  ProductVariant[]
+
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+
+  @@index([status])
+  @@index([sort_order])
+  @@index([code])
+}
+
+
+model ProductImage {
+  id         Int    @id @default(autoincrement())
+  image      String
+  alt_text   String?
+  sort_order Int @default(0)
+
+  productId Int
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+}
+
+model ProductVariant {
+  id         Int     @id @default(autoincrement())
+  name       String
+  sku        String?
+  default    Boolean @default(false)
+  regular_price Decimal @default(0)
+  status     String @default("active")
+
+  productId Int
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+}
+
+
+model ProductCategory {
+  productId  Int
+  categoryId Int
+
+  product  Product  @relation(fields: [productId], references: [id])
+  category Category @relation(fields: [categoryId], references: [id])
+
+  @@id([productId, categoryId])
+  
+}
+
+
+model ProductFAQ {
+  id         Int      @id @default(autoincrement())
+
+  productId  Int
+  product    Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  question   String   @db.Text
+  answer     String   @db.VarChar(1000)
+
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+}
+
+enum DataType {
+  string
+  number
+  boolean
+}
+
+enum DomainType {
+  medical
+  car_rental
+  home_cleaning
+  general
+}
+model ProductAttribute {
+  id          Int       @id @default(autoincrement())
+  name        String    @unique
+  data_type   DataType
+  domain_type DomainType @default(general)
+  is_public   Boolean   @default(true)
+  created_at  DateTime  @default(now())
+  updated_at  DateTime  @updatedAt
+
+  values      ProductAttributeValue[]
+}
+
+model ProductAttributeValue {
+  id             Int       @id @default(autoincrement())
+  productId      Int
+  attributeId    Int
+
+  value_string   String?
+  value_number   Decimal?
+  value_boolean  Boolean?
+  value_text     String?
+
+  created_at     DateTime  @default(now())
+  updated_at     DateTime  @updatedAt
+
+  product        Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
+  attribute      ProductAttribute @relation(fields: [attributeId], references: [id], onDelete: Cascade)
+}
+
+
+model Inventory {
+  id                         Int       @id @default(autoincrement())
+  code                       String?
+  name                       String
+  item_type                  String
+  purchase_unit              String
+  consumption_unit           String     @default("pcs")
+  units_per_purchase         Decimal
+  cost_per_consumption_unit  Decimal    @default(0)
+  supplierPricing            SupplierPricing[]
+  created_at                 DateTime   @default(now())
+  updated_at                 DateTime   @updatedAt
+}
+
+model Supplier {
+  id                     Int      @id @default(autoincrement())
+  company_name           String
+  contact_person         String?
+  email                  String   @unique
+  phone                  String
+  alternate_phone        String?
+  website                String?
+  role                   String?
+  supplierPricing        SupplierPricing[]
+  address_line1          String
+  address_line2          String?
+  city                   String
+  state                  String
+  country                String
+
+  tax_id                 String?
+  vat_number             String?
+  license_number         String?
+
+  is_active              Boolean  @default(true)
+  category               String?
+
+  bank_account_details   Json?
+  outstanding_balance    Decimal  @default(0)
+  payment_term           String?
+  payment_date           String?
+
+  notes                  String?
+
+  created_at             DateTime @default(now())
+  updated_at             DateTime @updatedAt
+}
+
+
+model SupplierPricing {
+  id             Int       @id @default(autoincrement())
+
+  inventoryId    Int
+  supplierId     Int
+
+  purchase_price Decimal   @db.Decimal(10, 2)
+
+  created_at     DateTime  @default(now())
+  updated_at     DateTime  @updatedAt
+
+  // Relations
+  inventory      Inventory @relation(fields: [inventoryId], references: [id], onDelete: Cascade)
+  supplier       Supplier  @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+  @@unique([inventoryId, supplierId])
+}
+
+
+// ======================================================================================= Company ===============================================================================================
+model Company {
+  id                   Int      @id @default(autoincrement())
+  name                 String
+  short_name           String?  
+  location             String
+  status               String   @default("active")
+  branch               String?
+  logo                 String?  // store URL or base64 path
+
+  // Shopify fields
+  shop_domain          String?  @unique
+  shopify_access_token String?
+
+  created_at           DateTime @default(now())
+  updated_at           DateTime @updatedAt
+
+  //relations
+  products             Product[]
+}
+
+
+
+// ======================================================================================= Customer ===============================================================================================
+
+
+model PatientProfile {
+  id                Int       @id @default(autoincrement())
+  mrn               String?   @unique
+  status            String    @default("active")
+  patient_name      String
+  patient_email     String
+  patient_mobile    String
+  gender            String?
+  private_note      String?
+
+  date_of_birth     DateTime?
+  blood_group       String?
+  identity_type     String?
+  identity_number   String?
+  marital_status    String?
+  nationality       String?
+
+  guardianId        Int?
+  guardian          PatientProfile? @relation("GuardianRelation", fields: [guardianId], references: [id])
+  dependents        PatientProfile[] @relation("GuardianRelation")
+
+  family_relation   String?
+
+  allowed_email     Boolean @default(true)
+  allowed_whatsapp  Boolean @default(true)
+  allowed_calls     Boolean @default(true)
+  allowed_sms       Boolean @default(true)
+
+  allergies         Json?
+  medications       Json?
+  medical_conditions Json?
+
+  wallet_amount     Float   @default(0)
+  tags              Json?
+
+  created_at        DateTime @default(now())
+  updated_at        DateTime @updatedAt
+
+  addresses         PatientAddress[]
+  documents         PatientDocument[]
+  consultations     PatientConsultation[]
+  transactions      WalletTransaction[]
+
+  @@index([status])
+  @@index([created_at])
+  @@index([patient_mobile])
+}
+
+
+model PatientAddress {
+  id            Int    @id @default(autoincrement())
+  patientId     Int
+  patient       PatientProfile @relation(fields: [patientId], references: [id])
+
+  address_type  String @default("home")
+  line1         String
+  line2         String?
+  city          String
+  address_mobile String
+  state         String?
+  country       String?
+
+  map_link      String?
+  map_latitude  Float?
+  map_longitude Float?
+  map_place     String?
+
+  is_primary    Boolean
+  is_active     Boolean
+
+  created_at    DateTime @default(now())
+  updated_at    DateTime @updatedAt
+}
+
+
+model PatientConsultation {
+  id           Int @id @default(autoincrement())
+  patientId    Int
+  patient      PatientProfile @relation(fields: [patientId], references: [id])
+
+  temperature  String?
+  blood_pressure String?
+  spo2         String?
+  heart_rate   String?
+
+  consultation_date DateTime
+  created_at   DateTime @default(now())
+  updated_at   DateTime @updatedAt
+}
+
+model PatientDocument {
+  id            Int @id @default(autoincrement())
+  patientId     Int
+  patient       PatientProfile @relation(fields: [patientId], references: [id])
+
+  document_type String
+  file          String
+  description   String?
+
+  issue_date    DateTime?
+  expiry_date   DateTime?
+
+  created_at    DateTime @default(now())
+  updated_at    DateTime @updatedAt
+}
+
+model WalletTransaction {
+  id           Int @id @default(autoincrement())
+  patientId    Int
+  patient      PatientProfile @relation(fields: [patientId], references: [id])
+
+  amount       Float
+  transaction_type String
+  remarks      String?
+
+  created_at   DateTime @default(now())
+}
